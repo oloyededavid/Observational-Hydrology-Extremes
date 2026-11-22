@@ -50,7 +50,7 @@ def cell_means(item, cells):
 def main():
     cells = json.load(open(os.path.join(ROOT, "part_c", "data", "cells.json")))["sokoto_rima"]
     pool = ThreadPoolExecutor(6)
-    cache = os.path.join(ROOT, "part_b", "cache", "ndvi_cells.npy")
+    cache = os.path.join(ROOT, "part_b", "cache", "ndvi_cells_250m.npy")  # named for the 250 m reader: a cache from the old 1 km reader is never reused
     gs = np.load(cache) if os.path.exists(cache) else np.full((len(YEARS), len(cells)), np.nan)
     for i, y in enumerate(YEARS):
         if os.path.exists(cache):
