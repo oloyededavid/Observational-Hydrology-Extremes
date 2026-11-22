@@ -1,29 +1,29 @@
 {
  "growing_season_ndvi_vs_published": {
-  "max_abs_diff": 0.0101,
+  "max_abs_diff": 0.0117,
   "filled_composites": 1,
-  "published_filled": 15
+  "published_filled": 14
  },
  "published": {
   "raw": {
-   "pearson_r": 0.704,
-   "pearson_p": 0.00012397167677406613,
-   "spearman_rho": 0.597,
-   "spearman_p": 0.002092699070468266,
+   "pearson_r": 0.712,
+   "pearson_p": 9.435863944276398e-05,
+   "spearman_rho": 0.598,
+   "spearman_p": 0.002014803986009246,
    "n": 24
   },
   "detrended": {
-   "pearson_r": 0.755,
-   "pearson_p": 2.0210659934222433e-05,
-   "spearman_rho": 0.826,
-   "spearman_p": 6.623408570174884e-07,
+   "pearson_r": 0.77,
+   "pearson_p": 1.0833002844856413e-05,
+   "spearman_rho": 0.822,
+   "spearman_p": 8.505288480562664e-07,
    "n": 24
   },
   "differenced": {
-   "pearson_r": 0.73,
-   "pearson_p": 7.613339596076768e-05,
-   "spearman_rho": 0.746,
-   "spearman_p": 4.368973364657281e-05,
+   "pearson_r": 0.746,
+   "pearson_p": 4.419011209464481e-05,
+   "spearman_rho": 0.78,
+   "spearman_p": 1.1576641798913723e-05,
    "n": 23
   }
  },
