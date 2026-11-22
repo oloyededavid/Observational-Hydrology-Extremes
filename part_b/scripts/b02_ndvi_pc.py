@@ -2,8 +2,11 @@
 with rainfall, raw, detrended and year to year.
 
 NDVI: MODIS Terra MOD13Q1 v6.1 (250 m, 16-day; Didan, 2021) from Microsoft Planetary Computer, tile h18v07,
-which contains the whole basin. Pixels with pixel reliability 0 (good) or 1 (marginal) are kept; the tile is
-read at 1 km from the files' overviews. Growing season: the composites starting in July-October; years
+which contains the whole basin. The tile is read at its full 250 m resolution in a window around the basin, and each
+pixel is screened before any averaging: pixel reliability 0 (good) or 1 (marginal), NDVI fill (-3000) dropped.
+(Until November 2026 the tile was read at 1 km from the files' overviews, which averaged NDVI before masking, so
+fill and cloudy pixels entered the means; the method of research/audit-2026-11-16/reproduction/r03_modis.py
+is now used here.) Growing season: the composites starting in July-October; years
 2001-2024 (2000 is partial). Basin: HydroBASINS unit 1040760290, as in Part B.
 Rainfall: annual basin totals from part_b/data/rain_spi.json (CHIRPS v2.0).
 
@@ -16,9 +19,12 @@ Output: part_b/data/ndvi.json
 import json, os
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
+import time
 import rasterio
-from shapely.geometry import shape
-from shapely import contains_xy
+from rasterio import features
+from rasterio.windows import Window, from_bounds
+from shapely.geometry import shape, mapping
+from shapely.ops import transform as shp_transform
 from pyproj import Transformer
 from scipy import stats
 from scipy.signal import detrend
@@ -26,29 +32,41 @@ import pystac_client, planetary_computer as pc
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 YEARS = range(2001, 2025)
-DEC = 4  # 250 m -> 1 km
 cat = pystac_client.Client.open("https://planetarycomputer.microsoft.com/api/stac/v1", modifier=pc.sign_inplace)
 basin = shape([f for f in json.load(open(os.path.join(ROOT, "part_c", "data", "domains.geojson")))["features"]
                if f["properties"]["id"] == "sokoto_rima"][0]["geometry"])
-_mask = {}
+_mask, _win = {}, {}
+
+
+def window_arrays(item, key, geom_ll):
+    """NDVI and pixel reliability at full 250 m in a window around geom_ll (lon/lat), with the window's transform
+    and the geometry in the tile's projection. Retries with a fresh signature on network errors."""
+    for attempt in range(4):
+        try:
+            item = pc.sign(item)
+            with rasterio.open(item.assets["250m_16_days_NDVI"].href) as src:
+                if key not in _win:
+                    g = shp_transform(Transformer.from_crs("EPSG:4326", src.crs, always_xy=True).transform, geom_ll)
+                    win = from_bounds(*g.bounds, transform=src.transform).round_offsets().round_lengths()
+                    win = win.intersection(Window(0, 0, src.width, src.height))
+                    _win[key] = (win, src.window_transform(win), src.crs, g)
+                win = _win[key][0]
+                nd = src.read(1, window=win)
+            with rasterio.open(item.assets["250m_16_days_pixel_reliability"].href) as src:
+                rel = src.read(1, window=win)
+            return nd, rel, _win[key]
+        except Exception as e:  # noqa: BLE001 - network reads from cloud storage
+            print("retry", item.id, e, flush=True); time.sleep(10 * (attempt + 1))
+    raise RuntimeError("could not read " + item.id)
 
 
 def read(item):
-    ndvi_href = item.assets["250m_16_days_NDVI"].href
-    rel_href = item.assets["250m_16_days_pixel_reliability"].href
-    with rasterio.open(ndvi_href) as src:
-        shp = (src.height // DEC, src.width // DEC)
-        nd = src.read(1, out_shape=shp, resampling=rasterio.enums.Resampling.average).astype("float32")
-        tr = src.transform * rasterio.Affine.scale(src.width / shp[1], src.height / shp[0])
-        if "m" not in _mask:
-            cols, rows = np.meshgrid(np.arange(shp[1]) + 0.5, np.arange(shp[0]) + 0.5)
-            xs, ys = rasterio.transform.xy(tr, rows.ravel() - 0.5, cols.ravel() - 0.5)
-            lon, lat = Transformer.from_crs(src.crs, "EPSG:4326", always_xy=True).transform(np.array(xs), np.array(ys))
-            _mask["m"] = contains_xy(basin, lon, lat).reshape(shp)
-    with rasterio.open(rel_href) as src:
-        rel = src.read(1, out_shape=shp, resampling=rasterio.enums.Resampling.nearest)
+    """Basin mean NDVI of pixels that pass the screen, and the share of basin pixels that pass."""
+    nd, rel, (win, tr, crs, g) = window_arrays(item, "basin", basin)
+    if "m" not in _mask:  # basin = pixels whose centre is inside the polygon
+        _mask["m"] = features.rasterize([(mapping(g), 1)], out_shape=nd.shape, transform=tr, all_touched=False).astype(bool)
     ok = _mask["m"] & (rel >= 0) & (rel <= 1) & (nd > -2000)
-    return float(np.mean(nd[ok]) * 1e-4), float(ok.sum() / _mask["m"].sum())
+    return (float(nd[ok].mean() * 1e-4) if ok.any() else float("nan")), float(ok.sum() / _mask["m"].sum())
 
 
 def composites(y, m0, m1):
@@ -86,7 +104,7 @@ def main():
     rain = {r["year"]: r["rain_mm"] for r in json.load(open(os.path.join(ROOT, "part_b", "data", "rain_spi.json")))["years"]}
     yrs = np.array(list(YEARS)); x = np.array([rain[y] for y in yrs]); v = np.array([gs[y] for y in yrs])
     res = {
-        "source": "MODIS MOD13Q1 v6.1 via Planetary Computer, tile h18v07, pixel reliability 0-1, 1 km, July-October composites",
+        "source": "MODIS MOD13Q1 v6.1 via Planetary Computer, tile h18v07, pixel reliability 0-1, screened at 250 m before averaging, July-October composites",
         "years": [int(yrs[0]), int(yrs[-1])],
         "ndvi_growing_season": {str(y): round(gs[y], 4) for y in yrs}, "valid_share": {str(y): cover[y] for y in yrs},
         "filled_composites": {str(y): filled[y] for y in yrs if filled[y]},

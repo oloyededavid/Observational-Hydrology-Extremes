@@ -1,9 +1,9 @@
 """Part B vegetation, cell by cell: growing-season NDVI for each 0.25-degree cell of the Sokoto-Rima basin,
 2001-2024, its anomalies, and its correlation with that cell's rainfall.
 
-Same MODIS MOD13Q1 composites, quality screen (pixel reliability 0-1), growing season (composites starting
-in July-October, newest processing version) and 1 km reading as b02_ndvi_pc.py; here the 1 km pixels are
-averaged into the CHIRPS cells instead of the whole basin. A cell-year needs at least half its pixels valid in
+Same MODIS MOD13Q1 composites, quality screen (pixel reliability 0-1, fill dropped), growing season (composites
+starting in July-October, newest processing version) and full 250 m reading as b02_ndvi_pc.py: each pixel is screened
+before averaging. Here the 250 m pixels are averaged into the CHIRPS cells instead of the whole basin. A cell-year needs at least half its pixels valid in
 at least four of the seven composites; otherwise it is left empty (no gap filling at cell level).
 
 Rainfall: annual and July-October totals per cell from part_b/cache/chirps_monthly.npy (b03_drought.py).
@@ -15,11 +15,12 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import rasterio
 from pyproj import Transformer
+from shapely.geometry import box
 from scipy import stats
 from scipy.signal import detrend
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from b02_ndvi_pc import composites, DEC, YEARS  # noqa: E402
+from b02_ndvi_pc import composites, window_arrays, YEARS  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DOYS = [193, 209, 225, 241, 257, 273, 289]
@@ -27,27 +28,23 @@ _map = {}
 
 
 def cell_means(item, cells):
-    nd_h, rel_h = item.assets["250m_16_days_NDVI"].href, item.assets["250m_16_days_pixel_reliability"].href
-    with rasterio.open(nd_h) as src:
-        shp = (src.height // DEC, src.width // DEC)
-        nd = src.read(1, out_shape=shp, resampling=rasterio.enums.Resampling.average).astype("float32")
-        if "lab" not in _map:
-            tr = src.transform * rasterio.Affine.scale(src.width / shp[1], src.height / shp[0])
-            rows, cols = np.mgrid[0:shp[0], 0:shp[1]]
-            xs, ys = rasterio.transform.xy(tr, rows.ravel(), cols.ravel())
-            lon, lat = Transformer.from_crs(src.crs, "EPSG:4326", always_xy=True).transform(np.array(xs), np.array(ys))
-            lab = np.full(lon.shape, -1)
-            for k, (cx, cy) in enumerate(cells):
-                lab[(np.abs(lon - cx) < 0.125) & (np.abs(lat - cy) < 0.125)] = k
-            _map["lab"] = lab.reshape(shp)
-    with rasterio.open(rel_h) as src:
-        rel = src.read(1, out_shape=shp, resampling=rasterio.enums.Resampling.nearest)
+    """Mean screened NDVI of the 250 m pixels whose centre falls in each 0.25-degree cell (NaN if under half pass)."""
+    lons, lats = [c[0] for c in cells], [c[1] for c in cells]
+    area = box(min(lons) - 0.125, min(lats) - 0.125, max(lons) + 0.125, max(lats) + 0.125)
+    nd, rel, (win, tr, crs, g) = window_arrays(item, "cells", area)
+    if "lab" not in _map:
+        rows, cols = np.mgrid[0:nd.shape[0], 0:nd.shape[1]]
+        xs, ys = rasterio.transform.xy(tr, rows.ravel(), cols.ravel())
+        lon, lat = Transformer.from_crs(crs, "EPSG:4326", always_xy=True).transform(np.array(xs), np.array(ys))
+        lab = np.full(lon.shape, -1)
+        for k, (cx, cy) in enumerate(cells):
+            lab[(np.abs(lon - cx) < 0.125) & (np.abs(lat - cy) < 0.125)] = k
+        _map["lab"] = lab.reshape(nd.shape)
     lab = _map["lab"]; ok = (rel >= 0) & (rel <= 1) & (nd > -2000) & (lab >= 0)
     n_all = np.bincount(lab[lab >= 0], minlength=len(cells))
     n_ok = np.bincount(lab[ok], minlength=len(cells))
     s = np.bincount(lab[ok], weights=nd[ok] * 1e-4, minlength=len(cells))
-    mean = np.where(n_ok >= 0.5 * np.maximum(n_all, 1), s / np.maximum(n_ok, 1), np.nan)
-    return mean
+    return np.where(n_ok >= 0.5 * np.maximum(n_all, 1), s / np.maximum(n_ok, 1), np.nan)
 
 
 def main():
