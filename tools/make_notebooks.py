@@ -53,7 +53,7 @@ part_a = nb([
     ("markdown", '''
 # Part A, version 2: flood extent on the Lower Niger-Benue reach, computed from Sentinel-1
 
-This notebook replaces the parts of `waves_niger_benue_hydrodynamics.ipynb` that a review in
+This notebook replaces the parts of `niger_benue_hydrodynamics.ipynb` that a review in
 November 2026 found unsupported. The original notebook is kept unchanged because the October 2026
 report refers to it.
 

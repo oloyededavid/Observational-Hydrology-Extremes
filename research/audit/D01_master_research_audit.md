@@ -27,7 +27,7 @@ every analysis script, not from the README or the website. Status labels used th
 
 | Analysis | Files | Status | Note |
 | :--- | :--- | :--- | :--- |
-| A0 Original flood mapping (Earth Engine, −18 dB VH, 2022 dual state, Aug–Nov frequency 2018–2023, vulnerability index) | `part_a/waves_niger_benue_hydrodynamics.ipynb`, `part_a/figures/` | **Requires correction** (superseded) | Not reproducible here (needs Earth Engine). Typed-in flood curve; vulnerability index uses no exposure data |
+| A0 Original flood mapping (Earth Engine, −18 dB VH, 2022 dual state, Aug–Nov frequency 2018–2023, vulnerability index) | `part_a/niger_benue_hydrodynamics.ipynb`, `part_a/figures/` | **Requires correction** (superseded) | Not reproducible here (needs Earth Engine). Typed-in flood curve; vulnerability index uses no exposure data |
 | A1 Monthly water extent 2018–2023, frequency, JRC agreement (Planetary Computer) | `part_a/scripts/a01_flood_pc.py`, `part_a/data/` | **Executed, not validated** | Reproduces; 1,065 Sentinel-1 RTC scenes; no independent flood reference |
 | A2 Earth Engine version 2 notebook | `part_a/niger_benue_flood_v2.ipynb` | **Implemented, not executed** | Superseded by A1; owner's Earth Engine sign-in failed |
 | B0 Original drought analysis (z-score "SPI", CV map, NDVI correlation) | `part_b/sokoto_rima_drought.ipynb`, `part_b/figures/` | **Requires correction** (superseded) | z-score labelled SPI; undetrended correlation; maps cut at 14.5° N |
