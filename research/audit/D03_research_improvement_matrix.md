@@ -4,7 +4,7 @@ Scores 1–5 (5 = best). **Value** = expected scientific improvement; **Feasible
 this audit; **Cost** = computation and effort (5 = cheap). Priority = rank used for implementation.
 Every candidate was checked against the data actually reachable from this environment.
 
-| Rank | Addition | Fixes | Value | Feasible | Cost | WAVES relevance | Decision |
+| Rank | Addition | Fixes | Value | Feasible | Cost | Programme relevance | Decision |
 | :--: | :--- | :--- | :--: | :--: | :--: | :--- | :--- |
 | 1 | Threshold sensitivity (−16 to −22 dB) and a data-driven (Otsu) threshold for Part A | A-1, A-6 | 5 | 5 | 5 | EO uncertainty | **Implement** (cached composites) |
 | 2 | Independent optical check: Sentinel-2 water on clear dry-season dates vs Sentinel-1 | A-2, A-3 | 5 | 4 | 3 | EO validation | **Implement** (needs one storage host) |
@@ -31,7 +31,7 @@ Every candidate was checked against the data actually reachable from this enviro
 3. **Stage 3 — Part B drought depth** (ranks 7, 11, then 13 after evaluation)
 4. **Stage 4 — Framework, report and documentation reconciliation** (X-1 to X-4)
 5. **Stage 5 — Website redesign as a research atlas** (only after Stages 1–4)
-6. **Stage 6 — QA report, WAVES assessment and benchmark scores**
+6. **Stage 6 — QA report, programme assessment and benchmark scores**
 
 Each stage ends with tests, a re-run of the pipeline, and a commit; results on the website change only when the
 authoritative outputs change.
